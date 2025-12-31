@@ -98,7 +98,7 @@ def test_mcp_wrapper():
     # Test automatic notebook creation from memory
     if simulated_response['success']:
         memory_with_id = simulated_response['memory']
-        notebook_result = wrapper._create_notebook_entry_from_memory(memory_with_id)
+        notebook_result = wrapper.create_memory_with_notebook(memory_with_id)
         print(f"Notebook creation result: {json.dumps(notebook_result, indent=2)}")
     
     return True

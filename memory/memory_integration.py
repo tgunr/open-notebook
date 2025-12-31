@@ -8,11 +8,33 @@ Provides functionality to automatically create notebook entries from memory oper
 
 import os
 import json
+import sys
 from typing import Optional, Dict, Any, List
 from datetime import datetime
 
-# Import the Open Notebook client
-from client import OpenNotebookClient
+# Add the parent directory to Python path to allow api imports
+sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+# Debug flag for development
+debug_mode = os.environ.get("DEBUG_MODE", "false").lower() == "false"
+
+if debug_mode:
+    print(f"🔧 DEBUG MODE ENABLED")
+    print(f"📁 Current working directory: {os.getcwd()}")
+    print(f"🐍 Python path: {sys.path}")
+    print(f"📂 Project root: {os.path.dirname(os.path.dirname(os.path.abspath(__file__)))}")
+
+# Import the Open Notebook client from the api directory
+try:
+    from api.client import APIClient
+    if debug_mode:
+        print("✅ SUCCESS: APIClient imported successfully")
+except ImportError as e:
+    if debug_mode:
+        print(f"❌ IMPORT ERROR: Failed to import APIClient: {e}")
+        print("💡 TIP: Make sure all dependencies are installed (loguru, httpx, etc.)")
+        print("💡 TIP: Try running: pip install loguru httpx")
+    raise
 
 
 class MemoryNotebookIntegration:
@@ -25,12 +47,16 @@ class MemoryNotebookIntegration:
                  auth_token: Optional[str] = None):
         """
         Initialize the integration.
-        
+         
         Args:
             open_notebook_url: URL of Open Notebook instance
             auth_token: Optional authentication token
         """
-        self.client = OpenNotebookClient(open_notebook_url, auth_token)
+        self.client = APIClient(base_url=open_notebook_url)
+        # Set auth token as environment variable if provided
+        if auth_token:
+            import os
+            os.environ["OPEN_NOTEBOOK_PASSWORD"] = auth_token
         
         # Define notebook structure mapping from memory categories
         self.category_notebook_mapping = {
@@ -221,8 +247,16 @@ class MemoryNotebookIntegration:
         Returns:
             Health status dictionary
         """
+        # Check if client is properly initialized and can connect
+        client_healthy = True
+        try:
+            # Try to get notebooks as a simple health check
+            self.client.get_notebooks()
+        except Exception:
+            client_healthy = False
+        
         return {
-            'client_healthy': self.client.check_health(),
+            'client_healthy': client_healthy,
             'notebook_mapping': list(self.category_notebook_mapping.keys()),
             'timestamp': datetime.now().isoformat()
         }

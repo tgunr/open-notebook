@@ -14,6 +14,10 @@ from datetime import datetime
 # Import the memory integration module
 from memory_integration import MemoryNotebookIntegration
 
+# Import the API client from the api directory
+# Note: This uses absolute import since parent directory is in sys.path
+from api.client import APIClient
+
 
 class MemoryNotebookMCPWrapper:
     """
