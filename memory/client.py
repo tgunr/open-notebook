@@ -6,10 +6,11 @@ A Python client for interacting with the Open Notebook REST API.
 Handles notebook and note creation, retrieval, and management.
 """
 
-import requests
-import json
-from typing import Optional, Dict, Any, List
-from urllib.parse import urljoin
+import os
+from typing import Optional, Dict, Any, List, Union
+
+# Import the API client from the api directory
+from api.client import APIClient
 
 
 class OpenNotebookClient:
@@ -25,50 +26,15 @@ class OpenNotebookClient:
         """
         self.base_url = base_url.rstrip('/')
         self.auth_token = auth_token
-        self.session = requests.Session()
         
-        # Set headers
-        self.session.headers.update({
-            'Content-Type': 'application/json',
-            'Accept': 'application/json'
-        })
+        # Initialize the API client
+        self.api_client = APIClient(base_url)
         
+        # Set authentication token if provided
         if self.auth_token:
-            self.session.headers.update({
-                'Authorization': f'Bearer {self.auth_token}'
-            })
+            self.api_client.headers["Authorization"] = f"Bearer {self.auth_token}"
     
-    def _make_request(self, method: str, endpoint: str, **kwargs) -> Any:
-        """
-        Make an HTTP request to the Open Notebook API.
-        
-        Args:
-            method: HTTP method (GET, POST, PUT, DELETE)
-            endpoint: API endpoint path
-            **kwargs: Additional arguments for requests
-            
-        Returns:
-            Parsed JSON response
-            
-        Raises:
-            Exception: If request fails
-        """
-        url = urljoin(f"{self.base_url}/api/", endpoint)
-        
-        try:
-            response = self.session.request(method, url, **kwargs)
-            response.raise_for_status()
-            
-            # Return JSON if available, otherwise return text
-            try:
-                return response.json()
-            except ValueError:
-                return response.text
-                
-        except requests.exceptions.RequestException as e:
-            raise Exception(f"Open Notebook API request failed: {str(e)}")
-    
-    def create_notebook(self, name: str, description: str = "") -> Dict[str, Any]:
+    def create_notebook(self, name: str, description: str = "") -> Union[Dict[str, Any], List[Dict[str, Any]]]:
         """
         Create a new notebook.
         
@@ -79,12 +45,7 @@ class OpenNotebookClient:
         Returns:
             Created notebook data
         """
-        data = {
-            "name": name,
-            "description": description
-        }
-        
-        return self._make_request('POST', 'notebooks', json=data)
+        return self.api_client.create_notebook(name, description)
     
     def get_notebooks(self) -> List[Dict[str, Any]]:
         """
@@ -93,7 +54,7 @@ class OpenNotebookClient:
         Returns:
             List of notebooks
         """
-        return self._make_request('GET', 'notebooks')
+        return self.api_client.get_notebooks()
     
     def find_notebook_by_name(self, name: str) -> Optional[Dict[str, Any]]:
         """
@@ -111,8 +72,8 @@ class OpenNotebookClient:
                 return notebook
         return None
     
-    def create_note(self, notebook_id: str, title: str, content: str, 
-                   tags: Optional[List[str]] = None) -> Dict[str, Any]:
+    def create_note(self, notebook_id: str, title: str, content: str,
+                   tags: Optional[List[str]] = None) -> Union[Dict[str, Any], List[Dict[str, Any]]]:
         """
         Create a new note in a notebook.
         
@@ -125,16 +86,17 @@ class OpenNotebookClient:
         Returns:
             Created note data
         """
-        data = {
-            "notebook_id": notebook_id,
+        # Prepare the note data
+        note_data = {
+            "content": content,
             "title": title,
-            "content": content
+            "note_type": "human"
         }
         
         if tags:
-            data["tags"] = tags
-            
-        return self._make_request('POST', 'notes', json=data)
+            note_data["tags"] = tags
+        
+        return self.api_client.create_note(content, title, "human", notebook_id)
     
     def get_notes(self, notebook_id: Optional[str] = None) -> List[Dict[str, Any]]:
         """
@@ -146,11 +108,7 @@ class OpenNotebookClient:
         Returns:
             List of notes
         """
-        params = {}
-        if notebook_id:
-            params['notebook_id'] = notebook_id
-            
-        return self._make_request('GET', 'notes', params=params)
+        return self.api_client.get_notes(notebook_id)
     
     def search_notes(self, query: str, limit: int = 10) -> List[Dict[str, Any]]:
         """
@@ -163,12 +121,21 @@ class OpenNotebookClient:
         Returns:
             List of matching notes
         """
-        params = {
-            'query': query,
-            'limit': limit
-        }
+        # Use the search API to find notes
+        search_result = self.api_client.search(
+            query=query,
+            search_type="text",
+            limit=limit,
+            search_sources=False,
+            search_notes=True
+        )
         
-        return self._make_request('GET', 'notes/search', params=params)
+        # Extract notes from the search result
+        notes = []
+        if isinstance(search_result, dict) and 'results' in search_result:
+            notes = [item for item in search_result['results'] if item.get('type') == 'note']
+        
+        return notes
     
     def health_check(self) -> bool:
         """
@@ -183,3 +150,31 @@ class OpenNotebookClient:
             return True
         except Exception:
             return False
+    
+    def create_notebook_entry(self, notebook_name: str, entry_data: Dict[str, Any]) -> Union[Dict[str, Any], List[Dict[str, Any]]]:
+        """
+        Create a notebook entry in the specified notebook.
+        
+        Args:
+            notebook_name: Name of the notebook
+            entry_data: Data for the notebook entry
+            
+        Returns:
+            Created notebook entry data
+        """
+        # Find the notebook by name
+        notebook = self.find_notebook_by_name(notebook_name)
+        
+        if not notebook:
+            # Create the notebook if it doesn't exist
+            notebook = self.create_notebook(notebook_name)
+        
+        # Create the note in the notebook
+        note = self.create_note(
+            notebook_id=notebook.get('id'),
+            title=entry_data['title'],
+            content=entry_data['content'],
+            tags=entry_data.get('tags')
+        )
+        
+        return note
