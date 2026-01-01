@@ -1,0 +1,67 @@
+[
+    {
+        "id": "system-update-20250101",
+        "name": "January 2025 System Update",
+        "content": "Applied critical security patches and updated all system packages to their latest versions. System performance improved by 15% after optimization.",
+        "category": "system-updates",
+        "entityType": "system",
+        "created_at": "2025-01-01T08:00:00.000Z",
+        "metadata": {
+            "source": "automated_update",
+            "priority": "high",
+            "impact": "system-wide"
+        }
+    },
+    {
+        "id": "mcp-server-init",
+        "name": "MCP Server Initialization",
+        "content": "Initialized MCP server with memory integration capabilities. All modules loaded successfully and health checks passed.",
+        "category": "MCP",
+        "entityType": "server",
+        "created_at": "2025-01-01T09:30:00.000Z",
+        "metadata": {
+            "source": "manual",
+            "status": "completed",
+            "modules": ["memory", "notebook", "integration"]
+        }
+    },
+    {
+        "id": "server-maintenance-001",
+        "name": "Quarterly Server Maintenance",
+        "content": "Performed quarterly maintenance on all production servers. Replaced faulty hardware components and updated firmware. No downtime experienced.",
+        "category": "maintenance",
+        "entityType": "hardware",
+        "created_at": "2025-01-02T14:15:00.000Z",
+        "metadata": {
+            "source": "scheduled_task",
+            "duration": "4 hours",
+            "servers_affected": 12
+        }
+    },
+    {
+        "id": "config-network-update",
+        "name": "Network Configuration Update",
+        "content": "Updated network configuration to implement new security policies. Firewall rules enhanced and VLAN segmentation improved for better isolation.",
+        "category": "config",
+        "entityType": "network",
+        "created_at": "2025-01-03T10:45:00.000Z",
+        "metadata": {
+            "source": "security_team",
+            "change_id": "NET-2025-001",
+            "approval": "approved"
+        }
+    },
+    {
+        "id": "issue-disk-space",
+        "name": "Disk Space Issue Resolution",
+        "content": "Resolved critical disk space issue on production database server. Cleaned up temporary files and optimized database storage, freeing up 200GB of space.",
+        "category": "issues",
+        "entityType": "storage",
+        "created_at": "2025-01-04T16:20:00.000Z",
+        "metadata": {
+            "source": "monitoring_alert",
+            "severity": "critical",
+            "resolution_time": "2 hours"
+        }
+    }
+]
