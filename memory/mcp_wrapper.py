@@ -236,5 +236,5 @@ class MemoryNotebookMCPWrapper:
         return {
             'enabled': self.enabled,
             'open_notebook_url': self.integration.client.base_url,
-            'auth_token_available': bool(self.integration.client.auth_token)
+            'auth_token_available': bool(self.integration.client.headers.get('Authorization'))
         }

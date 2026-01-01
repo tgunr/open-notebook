@@ -125,6 +125,45 @@ class MemoryNotebookIntegration:
         
         return notebook_entry
     
+    def _memory_already_exists(self, memory_data: Dict[str, Any]) -> bool:
+        """
+        Check if a memory with the same ID already exists as a note.
+        
+        Args:
+            memory_data: Memory data dictionary
+            
+        Returns:
+            True if memory already exists, False otherwise
+        """
+        memory_id = memory_data.get('id')
+        if not memory_id:
+            return False
+            
+        # Get all notes and check if any have the same memory_id in metadata
+        try:
+            notes = self.client.get_notes()
+            for note in notes:
+                metadata = note.get('metadata', {})
+                # Check multiple ways the memory_id might be stored
+                if (metadata.get('memory_id') == memory_id or
+                    metadata.get('source_id') == memory_id or
+                    metadata.get('external_id') == memory_id):
+                    print(f"🔍 Found existing memory: {memory_id} in note '{note.get('title')}'")
+                    return True
+                
+                # Also check if the content matches exactly (for extra safety)
+                if note.get('content') == memory_data.get('content'):
+                    print(f"🔍 Found existing memory by content match: {memory_id}")
+                    return True
+                    
+        except Exception as e:
+            # If we can't connect or get notes, assume it doesn't exist
+            # to avoid preventing new memory creation
+            print(f"⚠️  Could not check for duplicates: {e}")
+            return False
+            
+        return False
+    
     def create_notebook_entry_from_memory(self, memory_data: Dict[str, Any]) -> Dict[str, Any]:
         """
         Create a notebook entry from memory data.
@@ -133,19 +172,48 @@ class MemoryNotebookIntegration:
             memory_data: Memory data dictionary
             
         Returns:
-            Created notebook entry data
+            Created notebook entry data or existing note if duplicate
             
         Raises:
             Exception: If notebook creation fails
         """
+        # Check for duplicates first
+        if self._memory_already_exists(memory_data):
+            print(f"⚠️  Memory already exists: {memory_data.get('id')} - Skipping duplicate")
+            return {
+                'success': True,
+                'message': 'Memory already exists, duplicate prevented',
+                'memory_id': memory_data.get('id'),
+                'existing': True
+            }
+        
         # Determine notebook name
         notebook_name = self._get_notebook_name_for_memory(memory_data)
         
         # Create notebook entry data
         notebook_entry_data = self._create_notebook_entry_data(memory_data)
         
-        # Create the notebook entry using the client
-        result = self.client.create_notebook_entry(notebook_name, notebook_entry_data)
+        # First, find or create the notebook
+        notebooks = self.client.get_notebooks()
+        notebook = None
+        
+        # Try to find existing notebook by name
+        for nb in notebooks:
+            if nb.get('name') == notebook_name:
+                notebook = nb
+                break
+        
+        # If notebook doesn't exist, create it
+        if not notebook:
+            notebook = self.client.create_notebook(notebook_name, f"Notebook for {notebook_name} category")
+        
+        # Create the note within the notebook using the client
+        result = self.client.create_note(
+            content=notebook_entry_data['content'],
+            title=notebook_entry_data['title'],
+            note_type="human",  # or "ai" depending on your preference
+            notebook_id=notebook['id']
+        )
         
         return result
     
